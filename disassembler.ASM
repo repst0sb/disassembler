@@ -50,6 +50,22 @@ MASK_INDEX        =      0011_1000b
 MASK_BASE         =      0000_0111b
 MASK_SS           =      1100_0000b
 
+FLAG_66           =      0000_0000_0000_0001b
+FLAG_67           =      0000_0000_0000_0010b
+
+FLAG_REPE         =      0000_0000_0000_0100b
+FLAG_REPNE        =      0000_0000_0000_1000b
+FLAG_LOCK         =      0000_0000_0001_0000b
+MASK_GR1          =      0000_0000_0001_1100b
+
+FLAG_PREF_ES      =      0000_0000_0010_0000b
+FLAG_PREF_CS      =      0000_0000_0100_0000b
+FLAG_PREF_SS      =      0000_0000_1000_0000b
+FLAG_PREF_DS      =      0000_0001_0000_0000b
+FLAG_PREF_FS      =      0000_0010_0000_0000b
+FLAG_PREF_GS      =      0000_0100_0000_0000b
+MASK_GR2          =      0000_0111_1110_0000b
+
 
 section '.code' code readable writeable executable
 
@@ -176,6 +192,30 @@ endp
 
 proc WriteFileProc uses ebx, stru, handle
         mov           ebx, [stru]
+        movzx         edi, word[ebx + Instructions.pref_flags]
+        test          edi, MASK_GR1
+        jz            .Opcode
+        test          edi, FLAG_LOCK
+        jz            .repe
+        mov           eax, LOCK_OPCODE
+        jmp           @F
+
+.repe:
+        test          edi, FLAG_REPE
+        jz            .repne
+        mov           eax, REPE_OPCODE
+        jmp           @F
+
+.repne:
+        mov           eax, REPNE_OPCODE
+
+@@:
+        shl           eax, 4
+        add           eax, T4
+        stdcall       WriteStr,eax,[handle]
+        stdcall       WriteStr, space, [handle]
+
+.Opcode:
         movzx         eax, word[ebx + Instructions.opcode]
         push          eax
         shl           eax, 4
@@ -209,13 +249,14 @@ proc WriteFileProc uses ebx, stru, handle
 
 endp
 
-proc OpPrint uses edi, optype,handle, stru
+proc OpPrint uses edi ebx, optype,handle, stru
         mov           edi, [stru]
+        movzx         ebx, word[edi + Instructions.pref_flags]
         movzx         eax, word[optype]
         and           eax, MASK_OPTYPE
         cmp           eax, REGISTER
         jne           .Mem
-        cmp           [edi + Instructions.pref_66], 0
+        test          ebx, FLAG_66
         jz            @F
         xor           [flag], MASK_MODE
         stdcall       RegPrint, [optype], [handle], [stru]
@@ -233,7 +274,8 @@ proc OpPrint uses edi, optype,handle, stru
         and           eax, MASK_SIZE
         cmp           eax, SIZE_8
         je            .size8
-        cmp           [edi + Instructions.pref_66], 0
+
+        test          ebx, FLAG_66
         jz            @F
         xor           [flag], MASK_MODE
 
@@ -247,7 +289,7 @@ proc OpPrint uses edi, optype,handle, stru
         stdcall       WriteStr,dstr,[handle]
 
 @@:
-        cmp           [edi + Instructions.pref_66], 0
+        test          ebx, FLAG_66
         jz            @F
         xor           [flag], MASK_MODE
         jmp           @F
@@ -257,7 +299,7 @@ proc OpPrint uses edi, optype,handle, stru
 
 @@:
         stdcall       WriteStr,opbr,[handle]
-        cmp           [edi + Instructions.pref_67], 0
+        test          ebx, FLAG_67
         jz            @F
         xor           [flag], MASK_MODE
         stdcall       MemPrint, [optype], [handle], [stru]
@@ -271,7 +313,7 @@ proc OpPrint uses edi, optype,handle, stru
         jmp           .EndProc
 
 .Const:
-        cmp           [edi + Instructions.pref_66], 0
+        test          ebx, FLAG_66
         jz            @F
         xor           [flag], MASK_MODE
         stdcall       ConstPrint, [optype], [handle], [stru]
@@ -370,6 +412,33 @@ endp
 
 proc MemPrint uses ebx esi, optype, handle, stru
         mov           ebx, [stru]
+        movzx         eax, word[ebx + Instructions.pref_flags]
+        test          eax, MASK_GR2
+        jz            .nopref
+        xor           edx, edx
+        test          eax, FLAG_PREF_ES
+        jnz           @F
+        inc           edx
+        test          eax, FLAG_PREF_CS
+        jnz           @F
+        inc           edx
+        test          eax, FLAG_PREF_SS
+        jnz           @F
+        inc           edx
+        test          eax, FLAG_PREF_DS
+        jnz           @F
+        inc           edx
+        test          eax, FLAG_PREF_FS
+        jnz           @F
+        inc           edx
+
+@@:
+        shl           edx, 3
+        add           edx, T6
+        stdcall       WriteStr, edx, [handle]
+        stdcall       WriteStr, colon, [handle]
+.nopref:
+
         mov           edx, 12
         movzx         eax, word[optype]
         and           ax, MASK_MOD or MASK_OPER
@@ -568,8 +637,7 @@ proc Avto uses esi ebx edi, start, stru, endMas
         movzx         ebx, byte[esi]
         mov           edi, [stru]
         mov           [edi + Instructions.flags], 0
-        mov           [edi + Instructions.pref_66], 0
-        mov           [edi + Instructions.pref_67], 0
+        mov           [edi + Instructions.pref_flags], 0
 
         cmp           [T1 + ebx*4], 0
         jne           .Opcode
@@ -597,7 +665,7 @@ proc Avto uses esi ebx edi, start, stru, endMas
         movzx         edx, [edi + Instructions.flags]
         test          edx, FLAG_MODRM
         jz            .StateConst
-        cmp           [edi + Instructions.pref_67], 0
+        test          [edi + Instructions.pref_flags], FLAG_67
         jz            @F
         xor           [flag],MASK_MODE
         stdcall       ModRM, esi, [stru]
@@ -613,7 +681,7 @@ proc Avto uses esi ebx edi, start, stru, endMas
         movzx         edx, [edi + Instructions.flags]
         test          edx, FLAG_IMM
         jz            .PostProcess
-        cmp           [edi + Instructions.pref_66], 0
+        test          [edi + Instructions.pref_flags], FLAG_66
         jz            @F
         xor           [flag], MASK_MODE
         stdcall       Const, esi, [stru]
@@ -890,12 +958,12 @@ wstr                         du      "word",0
 dstr                         du      "dword",0
 entstr                       dw      13, 10,0
 T1                           dd      ADD_00,ADD_01,ADD_02,ADD_03,ADD_04,ADD_05,PUSH_SEG,POP_SEG,OR_08,OR_09,OR_0A,OR_0B,OR_0C,OR_0D,PUSH_SEG,POP_SEG,ADC_10,ADC_11,ADC_12,ADC_13,ADC_14,ADC_15,PUSH_SEG,POP_SEG,SBB_18,SBB_19,SBB_1A,\
-                                     SBB_1B,SBB_1C,SBB_1D,PUSH_SEG,POP_SEG,AND_20,AND_21,AND_22,AND_23,AND_24,AND_25,0,0,SUB_28,SUB_29,SUB_2A,SUB_2B,SUB_2C,SUB_2D,0,0,XOR_30,XOR_31,XOR_32,XOR_33,XOR_34,XOR_35,0,0,CMP_38,CMP_39,\
-                                     CMP_3A,CMP_3B,CMP_3C,CMP_3D,0,0,8 dup INC_REG,8 dup DEC_REG,8 dup PUSH_REG,8 dup POP_REG,6 dup 0,PREF_66,PREF_67, 8 dup 0,JO_70,JNO_71,JB_72,JAE_73,JZ_74,JNZ_75,JBE_76,JA_77,JS_78,JNS_79,\
+                                     SBB_1B,SBB_1C,SBB_1D,PUSH_SEG,POP_SEG,AND_20,AND_21,AND_22,AND_23,AND_24,AND_25,PREF_ES,0,SUB_28,SUB_29,SUB_2A,SUB_2B,SUB_2C,SUB_2D,PREF_CS,0,XOR_30,XOR_31,XOR_32,XOR_33,XOR_34,XOR_35,PREF_SS,0,CMP_38,CMP_39,\
+                                     CMP_3A,CMP_3B,CMP_3C,CMP_3D,PREF_DS,0,8 dup INC_REG,8 dup DEC_REG,8 dup PUSH_REG,8 dup POP_REG,4 dup 0,PREF_FS,PREF_GS,PREF_66,PREF_67, 8 dup 0,JO_70,JNO_71,JB_72,JAE_73,JZ_74,JNZ_75,JBE_76,JA_77,JS_78,JNS_79,\
                                      JP_7A,JNP_7B,JL_7C,JGE_7D,JLE_7E,JG_7F,GRP_80,GRP_81,0,GRP_83,TEST_84,TEST_85,XCHG_86,XCHG_87,MOV_88,MOV_89, MOV_8A, MOV_8B,MOV_8C,0,MOV_8E,0,\
                                      8 dup XCHG_AX,0,0,CALL_9A,5 dup 0,0,0,0,0,MOVSB_A4,MOVSW_A5,CMPSB_A6,CMPSW_A7,0,0,STOSB_AA,STOSW_AB,LODSB_AC,LODSW_AD,SCASB_AE,SCASW_AF,\
                                      16 dup MOV_REG_CONST,0,0,0,RET_C3,0,0,MOV_C6,MOV_C7,0,0,0,0,INT_CC,\
-                                     INT_CD,0,0,GRP_D0,GRP_D1,GRP_D2,GRP_D3,12 dup 0,LOOPNZ_E0,LOOPZ_E1,LOOP_E2,JCXZ_E3,0,0,0,0,CALL_E8,JMP_E9,JMP_EA,JMP_EB,0,0,0,0,LOCK_F0,0,REPNE_F2,REPE_F3,0,0,GRP_F6,GRP_F7,0,0,0,0,0,0,GRP_FE,GRP_FF
+                                     INT_CD,0,0,GRP_D0,GRP_D1,GRP_D2,GRP_D3,12 dup 0,LOOPNZ_E0,LOOPZ_E1,LOOP_E2,JCXZ_E3,0,0,0,0,CALL_E8,JMP_E9,JMP_EA,JMP_EB,0,0,0,0,PREF_LOCK,0,PREF_REPNE,PREF_REPE,0,0,GRP_F6,GRP_F7,0,0,0,0,0,0,GRP_FE,GRP_FF
 T2                           du      "al",0,0,"cl",0,0,"dl",0,0,"bl",0,0,"ah",0,0,"ch",0,0,"dh",0,0,"bh",0,0
 T3                           du      "ax",0,0,"cx",0,0,"dx",0,0,"bx",0,0,"sp",0,0,"bp",0,0,"si",0,0,"di",0,0
 T4                           du      "db",6 dup 0,"add",5 dup 0,"or",6 dup 0,"adc",5 dup 0,"sbb",5 dup 0,"and",5 dup 0,"sub",5 dup 0,"xor",5 dup 0,"cmp",5 dup 0,"rol",5 dup 0,"ror",5 dup 0,"rcl",5 dup 0,"rcr",5 dup 0,\
@@ -905,7 +973,7 @@ T4                           du      "db",6 dup 0,"add",5 dup 0,"or",6 dup 0,"ad
                                      "jp",6 dup 0,"jo",6 dup 0,"js",6 dup 0,"jnz",5 dup 0,"jge",5 dup 0,"jg",6 dup 0,"jae",5 dup 0,"ja",6 dup 0,"jnp",5 dup 0,"jno",5 dup 0,"jns",5 dup 0,"loop",4 dup 0,"loopz",0,0,0,"loopnz",0,0,\
                                      "jcxz",4 dup 0
 T5                           du      "bx+si",0,"bx+di",0,"bp+si",0,"bp+di",0,"si",0,0,0,0,"di",0,0,0,0,"bp",0,0,0,0,"bx",0,0,0,0
-T6                           du      "es",0,0,"cs",0,0,"ss",0,0,"ds",0,0
+T6                           du      "es",0,0,"cs",0,0,"ss",0,0,"ds",0,0, "fs", 0,0, "gs",0,0
 T7                           du      "eax",0,"ecx",0,"edx",0,"ebx",0,"esp",0,"ebp",0,"esi",0,"edi",0
 
 flag                         dw      ?

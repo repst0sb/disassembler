@@ -1,5 +1,6 @@
 struct Instructions
 flags           db       ?
+pref_flags      dw       ?
 opcode          dw       ?
 optype1         dw       ?
 optype2         dw       ?
@@ -9,8 +10,8 @@ SIBbyte         db       ?
 const           dd       ?
 ;pref_gr1        db       0
 ;pref_seg        db       0
-pref_66         db       ?
-pref_67         db       ?
+;pref_66         db       ?
+;pref_67         db       ?
 ends
 
 UNKNOWN_OPCODE         =       $00

@@ -1,5 +1,6 @@
 proc UNKNOWN stru, bt
         mov           edx, [stru]
+        mov           [edx + Instructions.pref_flags], 0
         mov           [edx + Instructions.opcode], UNKNOWN_OPCODE
         mov           [edx + Instructions.optype1], SIZE_8 or CONST
         mov           [edx + Instructions.optype2], 0
@@ -11,15 +12,78 @@ endp
 
 proc PREF_66 stru, bt
         mov           edx, [stru]
-        mov           eax, 1
-        mov           [edx + Instructions.pref_66], al
+        mov           eax, FLAG_66
+        or            [edx + Instructions.pref_flags], ax
         ret
 endp
 
 proc PREF_67 stru, bt
         mov           edx, [stru]
-        mov           eax, 1
-        mov           [edx + Instructions.pref_67], al
+        mov           eax, FLAG_67
+        or            [edx + Instructions.pref_flags], ax
+        ret
+endp
+
+proc PREF_REPE stru, bt
+        mov           edx, [stru]
+        mov           eax, FLAG_REPE
+        or            [edx + Instructions.pref_flags], ax
+        ret
+endp
+
+proc PREF_REPNE stru, bt
+        mov           edx, [stru]
+        mov           eax, FLAG_REPNE
+        or            [edx + Instructions.pref_flags], ax
+        ret
+endp
+
+proc PREF_LOCK stru, bt
+        mov           edx, [stru]
+        mov           eax, FLAG_LOCK
+        or            [edx + Instructions.pref_flags], ax
+        ret
+endp
+
+proc PREF_CS stru, bt
+        mov           edx, [stru]
+        mov           eax, FLAG_PREF_CS
+        or            [edx + Instructions.pref_flags], ax
+        ret
+endp
+
+proc PREF_SS stru, bt
+        mov           edx, [stru]
+        mov           eax, FLAG_PREF_SS
+        or            [edx + Instructions.pref_flags], ax
+        ret
+endp
+
+proc PREF_DS stru, bt
+        mov           edx, [stru]
+        mov           eax, FLAG_PREF_DS
+        or            [edx + Instructions.pref_flags], ax
+        ret
+endp
+
+proc PREF_ES stru, bt
+        mov           edx, [stru]
+        mov           eax, FLAG_PREF_ES
+        or            [edx + Instructions.pref_flags], ax
+        ret
+endp
+
+proc PREF_FS stru, bt
+        mov           edx, [stru]
+        mov           eax, FLAG_PREF_FS
+        or            [edx + Instructions.pref_flags], ax
+        ret
+endp
+
+proc PREF_GS stru, bt
+        mov           edx, [stru]
+        mov           eax, FLAG_PREF_GS
+        or            [edx + Instructions.pref_flags], ax
         ret
 endp
 
@@ -1186,7 +1250,7 @@ proc MOV_8C stru, bt
         mov           [edx + Instructions.optype2], cx
         or            [edx + Instructions.optype2], SIZE_16 or SEGMENT_REG or FIN_BIT
         mov           [edx + Instructions.optype3], 0
-        mov           [edx + Instructions.const],0
+        ;mov           [edx + Instructions.const],0
         mov           [edx + Instructions.flags],FLAG_MODRM
         jmp           .EndProc
 
@@ -1215,24 +1279,6 @@ proc INT_CC stru, bt
         mov           [edx + Instructions.optype2], 0
         mov           [edx + Instructions.optype3], 0
         mov           [edx + Instructions.const],3
-        ret
-endp
-
-proc REPE_F3 stru, bt
-        mov           edx, [stru]
-        mov           [edx + Instructions.opcode], REPE_OPCODE
-        mov           [edx + Instructions.optype1], 0
-        mov           [edx + Instructions.optype2], 0
-        mov           [edx + Instructions.optype3], 0
-        ret
-endp
-
-proc REPNE_F2 stru, bt
-        mov           edx, [stru]
-        mov           [edx + Instructions.opcode], REPNE_OPCODE
-        mov           [edx + Instructions.optype1], 0
-        mov           [edx + Instructions.optype2], 0
-        mov           [edx + Instructions.optype3], 0
         ret
 endp
 
@@ -1320,15 +1366,6 @@ endp
 proc STOSW_AB stru, bt
         mov           edx, [stru]
         mov           [edx + Instructions.opcode], STOSW_OPCODE
-        mov           [edx + Instructions.optype1], 0
-        mov           [edx + Instructions.optype2], 0
-        mov           [edx + Instructions.optype3], 0
-        ret
-endp
-
-proc LOCK_F0 stru, bt
-        mov           edx, [stru]
-        mov           [edx + Instructions.opcode], LOCK_OPCODE
         mov           [edx + Instructions.optype1], 0
         mov           [edx + Instructions.optype2], 0
         mov           [edx + Instructions.optype3], 0

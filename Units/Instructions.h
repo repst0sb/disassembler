@@ -8,10 +8,6 @@ optype3         dw       ?
 memSh           dd       ?
 SIBbyte         db       ?
 const           dd       ?
-;pref_gr1        db       0
-;pref_seg        db       0
-;pref_66         db       ?
-;pref_67         db       ?
 ends
 
 UNKNOWN_OPCODE         =       $00
@@ -89,3 +85,8 @@ LOOP_OPCODE            =       $3F
 LOOPZ_OPCODE           =       $40
 LOOPNZ_OPCODE          =       $41
 JCXZ_OPCODE            =       $42
+MOVSD_OPCODE           =       $43
+CMPSD_OPCODE           =       $44
+SCASD_OPCODE           =       $45
+LODSD_OPCODE           =       $46
+STOSD_OPCODE           =       $47

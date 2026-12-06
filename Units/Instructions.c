@@ -1244,8 +1244,8 @@ proc MOV_8C stru, bt
         and           ecx, 0000_0000_0000_0100b
         test          ecx, ecx
         jnz           .Unknown
-        movzx         eax, word[edx + Instructions.optype1]
-        and           eax, 0000_0000_0000_0011b
+        movzx         ecx, word[edx + Instructions.optype1]
+        and           ecx, 0000_0000_0000_0011b
         mov           [edx + Instructions.optype1], SIZE_DEF or MEMORY
         mov           [edx + Instructions.optype2], cx
         or            [edx + Instructions.optype2], SIZE_16 or SEGMENT_REG or FIN_BIT
@@ -1293,7 +1293,15 @@ endp
 
 proc MOVSW_A5 stru, bt
         mov           edx, [stru]
+        cmp           [flag], MODE_16
+        jne           .size32
         mov           [edx + Instructions.opcode], MOVSW_OPCODE
+        jmp           @F
+
+.size32:
+        mov           [edx + Instructions.opcode], MOVSD_OPCODE
+
+@@:
         mov           [edx + Instructions.optype1], 0
         mov           [edx + Instructions.optype2], 0
         mov           [edx + Instructions.optype3], 0
@@ -1311,7 +1319,15 @@ endp
 
 proc CMPSW_A7 stru, bt
         mov           edx, [stru]
+        cmp           [flag], MODE_16
+        jne           .size32
         mov           [edx + Instructions.opcode], CMPSW_OPCODE
+        jmp           @F
+
+.size32:
+        mov           [edx + Instructions.opcode], CMPSD_OPCODE
+
+@@:
         mov           [edx + Instructions.optype1], 0
         mov           [edx + Instructions.optype2], 0
         mov           [edx + Instructions.optype3], 0
@@ -1329,7 +1345,15 @@ endp
 
 proc SCASW_AF stru, bt
         mov           edx, [stru]
+        cmp           [flag], MODE_16
+        jne           .size32
         mov           [edx + Instructions.opcode], SCASW_OPCODE
+        jmp           @F
+
+.size32:
+        mov           [edx + Instructions.opcode], SCASD_OPCODE
+
+@@:
         mov           [edx + Instructions.optype1], 0
         mov           [edx + Instructions.optype2], 0
         mov           [edx + Instructions.optype3], 0
@@ -1347,7 +1371,15 @@ endp
 
 proc LODSW_AD stru, bt
         mov           edx, [stru]
+        cmp           [flag], MODE_16
+        jne           .size32
         mov           [edx + Instructions.opcode], LODSW_OPCODE
+        jmp           @F
+
+.size32:
+        mov           [edx + Instructions.opcode], LODSD_OPCODE
+
+@@:
         mov           [edx + Instructions.optype1], 0
         mov           [edx + Instructions.optype2], 0
         mov           [edx + Instructions.optype3], 0
@@ -1365,7 +1397,14 @@ endp
 
 proc STOSW_AB stru, bt
         mov           edx, [stru]
+        cmp           [flag], MODE_16
+        jne           .size32
         mov           [edx + Instructions.opcode], STOSW_OPCODE
+        jmp           @F
+
+.size32:
+        mov           [edx + Instructions.opcode], STOSD_OPCODE
+@@:
         mov           [edx + Instructions.optype1], 0
         mov           [edx + Instructions.optype2], 0
         mov           [edx + Instructions.optype3], 0
@@ -1639,7 +1678,15 @@ endp
 proc CALL_9A stru, bt
         mov           edx, [stru]
         mov           [edx + Instructions.opcode], CALL_OPCODE
+        cmp           [flag], MODE_16
+        jne           .size32
         mov           [edx + Instructions.optype1], SIZE_32 or CONST
+        jmp           @F
+
+.size32:
+        mov           [edx + Instructions.optype1], SIZE_48 or CONST
+
+@@:
         mov           [edx + Instructions.optype2], 0
         mov           [edx + Instructions.optype3], 0
         mov           [edx + Instructions.const],0

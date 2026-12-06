@@ -1,11 +1,10 @@
         include '\encoding\win1251.inc'
         include '\win32w.inc'
 
-        format PE GUI 4.0
-        entry WinMain
+        format PE DLL
+        entry DllMain
 
         include         'Units\Instructions.h'
-        include         'Units\window.h'
 
 MODE_16           =      0000_0001b
 MODE_32           =      0000_0010b
@@ -69,71 +68,27 @@ MASK_GR2          =      0000_0111_1110_0000b
 
 section '.code' code readable writeable executable
 
-proc WinMain
-        invoke        GetCommandLine
-        invoke        CommandLineToArgvW, eax, .argvNum
-        mov           ebx, eax
-        push          eax
-        mov           [flag], MODE_16
-        mov           esi, 1
-
-        cmp           [.argvNum], 4
-        ja            .EndProc
-        je            .withMode
-        cmp           [.argvNum], 3
-        je            .conDef
-        stdcall       Window
-        jmp           .EndProc
-
-.withMode:
-        mov           ecx, [ebx+4*esi]
-        stdcall       wStringToNum, ecx
-        inc           esi
-        cmp           eax, 16
-        je            .conDef
-        cmp           eax, 32
-        jne           .EndProc
-        mov           [flag], MODE_32
-
-.conDef:
-        mov           eax, [ebx+4*esi]
-        inc           esi
-        mov           [FileBin], eax
-        mov           eax, [ebx+esi*4]
-        mov           [FileTxt], eax
-        invoke        CreateFile, [FileTxt], GENERIC_WRITE, FILE_SHARE_WRITE, NULL, CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL, NULL
-        mov           ebx, eax
-        invoke        WriteFile, eax , bom, 2,.nBytes, NULL
-        stdcall       Start, ebx
-
-.EndProc:
-        invoke        GetProcessHeap
-        invoke        HeapFree, eax, 0, [Mas]
-        pop           eax
-        invoke        LocalFree, eax
-        invoke        ExitProcess, 0
-
-.argvNum                      dd      ?
-.nBytes                       dd      ?
+proc DllMain
+        mov           eax, 1
+        ret
 endp
 
-proc Start handle
-        stdcall       ReadFileProc, [FileBin]
-        mov           edi, eax
+proc DisStart uses ebx edi esi, pStart, nByte, pStr
+        mov           [flag], MODE_32
+        mov           eax, [pStr]
+        mov           [pStrOut], eax
+        xor           eax, eax
+        mov           edi,  [nByte]
         test          edi,  edi
         jz            .EndProc
-        mov           ecx, eax
-        mov           ebx, [Mas]
-        add           ecx, ebx
+        mov           ebx, [pStart]
+        add           edi, ebx
 
-.loop:
-        push          ecx
-        stdcall       Avto, ebx, Inst, ecx
-        mov           ebx, eax
-        stdcall       WriteFileProc, Inst, [handle]
-        pop           ecx
-        cmp           ebx, ecx
-        jb            .loop
+        stdcall       Avto, ebx, Inst, edi
+        push          eax
+        stdcall       WriteFileProc, Inst, [pStr]
+        pop           eax
+        sub           eax, ebx
 
 .EndProc:
         ret
@@ -162,31 +117,6 @@ proc wStringToNum uses ebx esi, string
 .EndProc:
         xchg          eax, edx
         ret
-
-endp
-
-proc ReadFileProc uses ebx, NameBIN
-        invoke        CreateFile,[NameBIN], GENERIC_READ , FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL
-        push          eax
-        push          eax
-        invoke        GetFileSize, eax, NULL
-        mov           ebx, eax
-        add           ebx, 16
-        mov           [.FileSize], eax
-        invoke        GetProcessHeap
-        invoke        HeapAlloc, eax, HEAP_ZERO_MEMORY, ebx
-        mov           [Mas], eax
-        pop           eax
-        invoke        ReadFile, eax, [Mas], [.FileSize],.nBytes, NULL
-        pop           eax
-        invoke        CloseHandle, eax
-
-.EndProc:
-        mov           eax, [.FileSize]
-        ret
-
-.FileSize                     dd      0
-.nBytes                       dd      ?
 
 endp
 
@@ -599,32 +529,22 @@ proc HexPrint uses ebx esi, numHex, string, num
         ret
 endp
 
-proc WriteStr uses ebx, str, handle
+proc WriteStr uses ebx edi, str, pStr
         mov           ebx, [str]
-        mov           eax, [handle]
-        cmp           eax, [edithWnd]
-        je            .WriteToWindow
-
-.WriteToFile:
+        mov           edi, [pStrOut]
         xor           ecx, ecx
 .loop:
         mov           dx, [ebx + ecx*2]
         test          dx, dx
         je            .EndProc
-        lea           edx, [ebx + ecx*2]
-        push          ecx
-        invoke        WriteFile, [handle],edx, 2,.nBytes, NULL
-        pop           ecx
+        mov           [edi + ecx*2], dx
         inc           ecx
         jmp           .loop
 
-.WriteToWindow:
-        invoke        SendMessage, [handle], EM_SETSEL, -1, -1
-        invoke        SendMessage, [handle], EM_REPLACESEL,FALSE, ebx
 .EndProc:
+        lea           edi, [edi + ecx*2]
+        mov           [pStrOut], edi
         ret
-
-.nBytes                       dd      ?
 endp
 
 proc Avto uses esi ebx edi, start, stru, endMas
@@ -933,12 +853,8 @@ endp
 
 
         include       'Units\Instructions.c'
-        include         'Units\window.c'
 
 section '.data' data readable writeable
-
-        include         'Units\window.di'
-        include         'Units\window.du'
 
 fourb                        du      "$00000000",0
 twob                         du      "$0000",0
@@ -976,73 +892,17 @@ T4                           du      "db",6 dup 0,"add",5 dup 0,"or",6 dup 0,"ad
 T5                           du      "bx+si",0,"bx+di",0,"bp+si",0,"bp+di",0,"si",0,0,0,0,"di",0,0,0,0,"bp",0,0,0,0,"bx",0,0,0,0
 T6                           du      "es",0,0,"cs",0,0,"ss",0,0,"ds",0,0, "fs", 0,0, "gs",0,0
 T7                           du      "eax",0,"ecx",0,"edx",0,"ebx",0,"esp",0,"ebp",0,"esi",0,"edi",0
-
 flag                         dw      ?
-Mas                          dd      ?
+pStrOut                      dd      ?
 Inst                         Instructions
 
-section '.idata' data import readable writeable
 
-library kernel, 'kernel32.dll',\
-        shell, 'shell32.dll',\
-        user, 'user32.dll',\
-        gdi, 'GDI32.DLL',\
-        comdlg, 'comdlg32.dll'
-  
-import kernel,\
-            GetProcessHeap, 'GetProcessHeap',\
-            HeapAlloc,  'HeapAlloc',\
-            HeapFree, 'HeapFree',\
-            CreateFile, 'CreateFileW',\
-            GetFileSize, 'GetFileSize',\
-            ReadFile, 'ReadFile',\
-            WriteFile, 'WriteFile',\
-            CloseHandle, 'CloseHandle',\
-            GetCommandLine, 'GetCommandLineW',\
-            LocalFree, 'LocalFree',\
-            GetModuleHandle,'GetModuleHandleW',\
-            ExitProcess, 'ExitProcess'
+section '.edata' data export readable
+        export 'DISASSEMBLER.DLL', \
+                DisStart, 'DisStart'
 
-import shell,\
-            CommandLineToArgvW, 'CommandLineToArgvW'
 
-import user,\
-            RegisterClass,'RegisterClassW',\
-            CreateWindowEx,'CreateWindowExW',\
-            DefWindowProc,'DefWindowProcW',\
-            LoadCursor,'LoadCursorW',\
-            LoadMenu,'LoadMenuW',\
-            GetMessage,'GetMessageW',\
-            DispatchMessage,'DispatchMessageW',\
-            GetClientRect,'GetClientRect',\
-            SendMessage,'SendMessageW',\
-            MoveWindow,'MoveWindow',\
-            SetFocus,'SetFocus',\
-            TranslateMessage,'TranslateMessage',\
-            GetWindowTextLength , 'GetWindowTextLengthW',\
-            GetWindowText, 'GetWindowTextW',\
-            CheckMenuRadioItem, 'CheckMenuRadioItem',\
-            GetMenu, 'GetMenu',\
-            PostQuitMessage,'PostQuitMessage'
 
-import gdi,\
-            CreateFont,'CreateFontW',\
-            DeleteObject,'DeleteObject'
 
-import comdlg,\
-            GetOpenFileName, 'GetOpenFileNameW'
 
-section '.rsrc' resource data readable
-directory RT_MENU,menus
 
-resource menus,\
-           IDR_MENU,LANG_ENGLISH+SUBLANG_DEFAULT,main_menu
-
-  menu main_menu
-       menuitem '&File',0,MFR_POPUP
-                menuitem '&Input',IDM_INPUT
-                menuitem 'Output',IDM_OUTPUT,MFR_END
-       menuitem '&Mode',0,MFR_POPUP
-                menuitem '&16-bit',IDM_MODE_16,
-                menuitem '&32-bit', IDM_MODE_32,MFR_END
-       menuitem '&Exit',IDM_EXIT, MFR_END

@@ -917,7 +917,8 @@ T4                           du      "db",6 dup 0,"add",5 dup 0,"or",6 dup 0,"ad
                                      5 dup 0,"dec",5 dup 0,"call",4 dup 0,"ret",5 dup 0,"jmp",5 dup 0,"int",5 dup 0,"push",4 dup 0,"pop",5 dup 0,"mov",5 dup 0,"repe",4 dup 0,"repne",0,0,0,"movsb",0,0,0,"movsw",0,0,0,"cmpsb",0,0,0,\
                                      "cmpsw",0,0,0,"scasb",0,0,0,"scasw",0,0,0,"lodsb",0,0,0,"lodsw",0,0,0,"stosb",0,0,0,"stosw",0,0,0,"lock",4 dup 0,"jz",6 dup 0,"jl",6 dup 0,"jle",5 dup 0,"jb",6 dup 0,"jbe",5 dup 0,\
                                      "jp",6 dup 0,"jo",6 dup 0,"js",6 dup 0,"jnz",5 dup 0,"jge",5 dup 0,"jg",6 dup 0,"jae",5 dup 0,"ja",6 dup 0,"jnp",5 dup 0,"jno",5 dup 0,"jns",5 dup 0,"loop",4 dup 0,"loopz",0,0,0,"loopnz",0,0,\
-                                     "jcxz",4 dup 0, "movsd",0,0,0,"cmpsd",0,0,0,"scasd",0,0,0,"lodsd",0,0,0,"scasd",0,0,0
+                                     "jcxz",4 dup 0, "movsd",0,0,0,"cmpsd",0,0,0,"scasd",0,0,0,"lodsd",0,0,0,"scasd",0,0,0,"leave",0,0,0,"daa",5 dup 0,"das", 5 dup 0,"aaa", 5 dup 0, "aas", 5 dup 0, "pusha",0,0,0,"pushad",0,0,\
+                                     "popa",0,0,0,0,"popad",0,0,0,"bound",0,0,0,"arpl",0,0,0,0,"insb",0,0,0,0,"insw",0,0,0,0,"insd",0,0,0,0,"outsb",0,0,0,"outsw",0,0,0,"outsd",0,0,0,"lea",5 dup 0
 T5                           du      "bx+si",0,"bx+di",0,"bp+si",0,"bp+di",0,"si",0,0,0,0,"di",0,0,0,0,"bp",0,0,0,0,"bx",0,0,0,0
 T6                           du      "es",0,0,"cs",0,0,"ss",0,0,"ds",0,0, "fs", 0,0, "gs",0,0
 T7                           du      "eax",0,"ecx",0,"edx",0,"ebx",0,"esp",0,"ebp",0,"esi",0,"edi",0

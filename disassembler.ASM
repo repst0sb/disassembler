@@ -235,6 +235,12 @@ proc WriteFileProc uses ebx, stru, handle
         stdcall       OpPrint,dword[ebx + Instructions.optype2], [handle], [stru]
 
 @@:
+        cmp           [ebx + Instructions.optype3], 0
+        je            @F
+        stdcall       WriteStr, comma, [handle]
+        stdcall       OpPrint,dword[ebx + Instructions.optype3], [handle], [stru]
+
+@@:
         pop           eax
         cmp           eax, UNKNOWN_OPCODE
         jne           .EndProc
@@ -636,11 +642,19 @@ proc Avto uses esi ebx edi, start, stru, endMas
         mov           esi, [start]
         movzx         ebx, byte[esi]
         mov           edi, [stru]
-        mov           [edi + Instructions.flags], 0
-        mov           [edi + Instructions.pref_flags], 0
+        push          edi
+        xor           eax, eax
+        mov           ecx, sizeof.Instructions / 4
+        rep           stosd
+        pop           edi
         jmp           .Opcode
 
 .Unknown:
+        push          edi
+        xor           eax, eax
+        mov           ecx, sizeof.Instructions / 4
+        rep           stosd
+        pop           edi
         mov           esi, [start]
         stdcall       UNKNOWN, [stru], [esi]
         jmp           .StateModRM
@@ -730,6 +744,14 @@ proc Const uses ebx esi, bt, stru
 
 .optp2:
         movzx         eax, word[ebx + Instructions.optype2]
+        and           eax, MASK_OPTYPE
+        cmp           eax, CONST
+        jne           .opt3
+        movzx         eax, word[ebx + Instructions.optype2]
+        jmp           .Next
+
+.opt3:
+        movzx         eax, word[ebx + Instructions.optype3]
 
 .Next:
         and           ax, MASK_SIZE
@@ -958,13 +980,20 @@ bstr                         du      "byte",0
 wstr                         du      "word",0
 dstr                         du      "dword",0
 entstr                       dw      13, 10,0
-T1                           dd      ADD_00,ADD_01,ADD_02,ADD_03,ADD_04,ADD_05,PUSH_SEG,POP_SEG,OR_08,OR_09,OR_0A,OR_0B,OR_0C,OR_0D,PUSH_SEG,POP_SEG,ADC_10,ADC_11,ADC_12,ADC_13,ADC_14,ADC_15,PUSH_SEG,POP_SEG,SBB_18,SBB_19,SBB_1A,\
-                                     SBB_1B,SBB_1C,SBB_1D,PUSH_SEG,POP_SEG,AND_20,AND_21,AND_22,AND_23,AND_24,AND_25,PREF_ES,0,SUB_28,SUB_29,SUB_2A,SUB_2B,SUB_2C,SUB_2D,PREF_CS,0,XOR_30,XOR_31,XOR_32,XOR_33,XOR_34,XOR_35,PREF_SS,0,CMP_38,CMP_39,\
-                                     CMP_3A,CMP_3B,CMP_3C,CMP_3D,PREF_DS,0,8 dup INC_REG,8 dup DEC_REG,8 dup PUSH_REG,8 dup POP_REG,4 dup 0,PREF_FS,PREF_GS,PREF_66,PREF_67, 8 dup 0,JO_70,JNO_71,JB_72,JAE_73,JZ_74,JNZ_75,JBE_76,JA_77,JS_78,JNS_79,\
-                                     JP_7A,JNP_7B,JL_7C,JGE_7D,JLE_7E,JG_7F,GRP_80,GRP_81,0,GRP_83,TEST_84,TEST_85,XCHG_86,XCHG_87,MOV_88,MOV_89, MOV_8A, MOV_8B,MOV_8C,0,MOV_8E,0,\
-                                     8 dup XCHG_AX,0,0,CALL_9A,5 dup 0,0,0,0,0,MOVSB_A4,MOVSW_A5,CMPSB_A6,CMPSW_A7,0,0,STOSB_AA,STOSW_AB,LODSB_AC,LODSW_AD,SCASB_AE,SCASW_AF,\
-                                     16 dup MOV_REG_CONST,0,0,0,RET_C3,0,0,MOV_C6,MOV_C7,0,0,0,0,INT_CC,\
-                                     INT_CD,0,0,GRP_D0,GRP_D1,GRP_D2,GRP_D3,12 dup 0,LOOPNZ_E0,LOOPZ_E1,LOOP_E2,JCXZ_E3,0,0,0,0,CALL_E8,JMP_E9,JMP_EA,JMP_EB,0,0,0,0,PREF_LOCK,0,PREF_REPNE,PREF_REPE,0,0,GRP_F6,GRP_F7,0,0,0,0,0,0,GRP_FE,GRP_FF
+T1                           dd      ADD_00,ADD_01,ADD_02,ADD_03,ADD_04,ADD_05,PUSH_SEG,POP_SEG,OR_08,OR_09,OR_0A,OR_0B,OR_0C,OR_0D,PUSH_SEG,POP_SEG,\
+                                     ADC_10,ADC_11,ADC_12,ADC_13,ADC_14,ADC_15,PUSH_SEG,POP_SEG,SBB_18,SBB_19,SBB_1A,SBB_1B,SBB_1C,SBB_1D,PUSH_SEG,POP_SEG,\
+                                     AND_20,AND_21,AND_22,AND_23,AND_24,AND_25,PREF_ES,DAA_27,SUB_28,SUB_29,SUB_2A,SUB_2B,SUB_2C,SUB_2D,PREF_CS,DAS_2F,\
+                                     XOR_30,XOR_31,XOR_32,XOR_33,XOR_34,XOR_35,PREF_SS,AAA_37,CMP_38,CMP_39,CMP_3A,CMP_3B,CMP_3C,CMP_3D,PREF_DS,AAS_3F,\
+                                     8 dup INC_REG,8 dup DEC_REG,8 dup PUSH_REG,8 dup POP_REG,\
+                                     PUSHA_60,POPA_61,BOUND_62,ARPL_63,PREF_FS,PREF_GS,PREF_66,PREF_67,PUSH_68,IMUL_69,PUSH_6A,IMUL_6B,INSB_6C,INS_6D,OUTSB_6E,OUTS_6F,\
+                                     JO_70,JNO_71,JB_72,JAE_73,JZ_74,JNZ_75,JBE_76,JA_77,JS_78,JNS_79,JP_7A,JNP_7B,JL_7C,JGE_7D,JLE_7E,JG_7F,\
+                                     GRP_80,GRP_81,GRP_82,GRP_83,TEST_84,TEST_85,XCHG_86,XCHG_87,MOV_88,MOV_89, MOV_8A, MOV_8B,MOV_8C,LEA_8D,MOV_8E,GRP_8F,\
+                                     8 dup XCHG_AX,0,0,CALL_9A,5 dup 0,0,\
+                                     0,0,0,MOVSB_A4,MOVSW_A5,CMPSB_A6,CMPSW_A7,0,0,STOSB_AA,STOSW_AB,LODSB_AC,LODSW_AD,SCASB_AE,SCASW_AF,\
+                                     16 dup MOV_REG_CONST,0,0,0,RET_C3,0,0,MOV_C6,MOV_C7,0,LEAVE_C9,0,0,INT_CC,INT_CD,0,0,\
+                                     GRP_D0,GRP_D1,GRP_D2,GRP_D3,12 dup 0,\
+                                     LOOPNZ_E0,LOOPZ_E1,LOOP_E2,JCXZ_E3,0,0,0,0,CALL_E8,JMP_E9,JMP_EA,JMP_EB,0,0,0,0,\
+                                     PREF_LOCK,0,PREF_REPNE,PREF_REPE,0,0,GRP_F6,GRP_F7,0,0,0,0,0,0,GRP_FE,GRP_FF
 T2                           du      "al",0,0,"cl",0,0,"dl",0,0,"bl",0,0,"ah",0,0,"ch",0,0,"dh",0,0,"bh",0,0
 T3                           du      "ax",0,0,"cx",0,0,"dx",0,0,"bx",0,0,"sp",0,0,"bp",0,0,"si",0,0,"di",0,0
 T4                           du      "db",6 dup 0,"add",5 dup 0,"or",6 dup 0,"adc",5 dup 0,"sbb",5 dup 0,"and",5 dup 0,"sub",5 dup 0,"xor",5 dup 0,"cmp",5 dup 0,"rol",5 dup 0,"ror",5 dup 0,"rcl",5 dup 0,"rcr",5 dup 0,\
@@ -972,7 +1001,8 @@ T4                           du      "db",6 dup 0,"add",5 dup 0,"or",6 dup 0,"ad
                                      5 dup 0,"dec",5 dup 0,"call",4 dup 0,"ret",5 dup 0,"jmp",5 dup 0,"int",5 dup 0,"push",4 dup 0,"pop",5 dup 0,"mov",5 dup 0,"repe",4 dup 0,"repne",0,0,0,"movsb",0,0,0,"movsw",0,0,0,"cmpsb",0,0,0,\
                                      "cmpsw",0,0,0,"scasb",0,0,0,"scasw",0,0,0,"lodsb",0,0,0,"lodsw",0,0,0,"stosb",0,0,0,"stosw",0,0,0,"lock",4 dup 0,"jz",6 dup 0,"jl",6 dup 0,"jle",5 dup 0,"jb",6 dup 0,"jbe",5 dup 0,\
                                      "jp",6 dup 0,"jo",6 dup 0,"js",6 dup 0,"jnz",5 dup 0,"jge",5 dup 0,"jg",6 dup 0,"jae",5 dup 0,"ja",6 dup 0,"jnp",5 dup 0,"jno",5 dup 0,"jns",5 dup 0,"loop",4 dup 0,"loopz",0,0,0,"loopnz",0,0,\
-                                     "jcxz",4 dup 0, "movsd",0,0,0,"cmpsd",0,0,0,"scasd",0,0,0,"lodsd",0,0,0,"scasd",0,0,0
+                                     "jcxz",4 dup 0, "movsd",0,0,0,"cmpsd",0,0,0,"scasd",0,0,0,"lodsd",0,0,0,"scasd",0,0,0,"leave",0,0,0,"daa",5 dup 0,"das", 5 dup 0,"aaa", 5 dup 0, "aas", 5 dup 0, "pusha",0,0,0,"pushad",0,0,\
+                                     "popa",0,0,0,0,"popad",0,0,0,"bound",0,0,0,"arpl",0,0,0,0,"insb",0,0,0,0,"insw",0,0,0,0,"insd",0,0,0,0,"outsb",0,0,0,"outsw",0,0,0,"outsd",0,0,0,"lea",5 dup 0
 T5                           du      "bx+si",0,"bx+di",0,"bp+si",0,"bp+di",0,"si",0,0,0,0,"di",0,0,0,0,"bp",0,0,0,0,"bx",0,0,0,0
 T6                           du      "es",0,0,"cs",0,0,"ss",0,0,"ds",0,0, "fs", 0,0, "gs",0,0
 T7                           du      "eax",0,"ecx",0,"edx",0,"ebx",0,"esp",0,"ebp",0,"esi",0,"edi",0

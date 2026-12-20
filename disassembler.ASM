@@ -27,6 +27,7 @@ SIZE_48           =      0000_0100_0000_0000b
 REG_AL            =      0000_0001_0000_0000b
 REG_AX            =      0000_0010_0000_0000b
 REG_CL            =      0000_0001_0000_0001b
+REG_DX            =      0000_0010_0000_0010b
 
 FLAG_MODRM        =      0000_0001b
 FLAG_IMM          =      0000_0010b
@@ -904,12 +905,12 @@ T1                           dd      ADD_00,ADD_01,ADD_02,ADD_03,ADD_04,ADD_05,P
                                      PUSHA_60,POPA_61,BOUND_62,ARPL_63,PREF_FS,PREF_GS,PREF_66,PREF_67,PUSH_68,IMUL_69,PUSH_6A,IMUL_6B,INSB_6C,INS_6D,OUTSB_6E,OUTS_6F,\
                                      JO_70,JNO_71,JB_72,JAE_73,JZ_74,JNZ_75,JBE_76,JA_77,JS_78,JNS_79,JP_7A,JNP_7B,JL_7C,JGE_7D,JLE_7E,JG_7F,\
                                      GRP_80,GRP_81,GRP_82,GRP_83,TEST_84,TEST_85,XCHG_86,XCHG_87,MOV_88,MOV_89, MOV_8A, MOV_8B,MOV_8C,LEA_8D,MOV_8E,GRP_8F,\
-                                     8 dup XCHG_AX,0,0,CALL_9A,5 dup 0,0,\
-                                     0,0,0,MOVSB_A4,MOVSW_A5,CMPSB_A6,CMPSW_A7,0,0,STOSB_AA,STOSW_AB,LODSB_AC,LODSW_AD,SCASB_AE,SCASW_AF,\
-                                     16 dup MOV_REG_CONST,0,0,0,RET_C3,0,0,MOV_C6,MOV_C7,0,LEAVE_C9,0,0,INT_CC,INT_CD,0,0,\
+                                     8 dup XCHG_AX,CBW_98,CWD_99,CALL_9A,WAIT_9B,PUSHF_9C,POPF_9D,SAHF_9E,LAHF_9F,\
+                                     0,0,0,0,MOVSB_A4,MOVSW_A5,CMPSB_A6,CMPSW_A7,TEST_A8,TEST_A9,STOSB_AA,STOSW_AB,LODSB_AC,LODSW_AD,SCASB_AE,SCASW_AF,\
+                                     16 dup MOV_REG_CONST,GRP_C0,GRP_C1,RET_C2,RET_C3,LES_C4,LDS_C5,MOV_C6,MOV_C7,0,LEAVE_C9,RET_CA,RET_CB,INT_CC,INT_CD,INTO_CE,IRET_CF,\
                                      GRP_D0,GRP_D1,GRP_D2,GRP_D3,12 dup 0,\
-                                     LOOPNZ_E0,LOOPZ_E1,LOOP_E2,JCXZ_E3,0,0,0,0,CALL_E8,JMP_E9,JMP_EA,JMP_EB,0,0,0,0,\
-                                     PREF_LOCK,0,PREF_REPNE,PREF_REPE,0,0,GRP_F6,GRP_F7,0,0,0,0,0,0,GRP_FE,GRP_FF
+                                     LOOPNZ_E0,LOOPZ_E1,LOOP_E2,JCXZ_E3,IN_E4,IN_E5,OUT_E6,OUT_E7,CALL_E8,JMP_E9,JMP_EA,JMP_EB,IN_EC,IN_ED,OUT_EE,OUT_EF,\
+                                     PREF_LOCK,0,PREF_REPNE,PREF_REPE,HLT_F4,CMC_F5,GRP_F6,GRP_F7,CLC_F8,STC_F9,CLI_FA,STI_FB,CLD_FC,STD_FD,GRP_FE,GRP_FF
 T2                           du      "al",0,0,"cl",0,0,"dl",0,0,"bl",0,0,"ah",0,0,"ch",0,0,"dh",0,0,"bh",0,0
 T3                           du      "ax",0,0,"cx",0,0,"dx",0,0,"bx",0,0,"sp",0,0,"bp",0,0,"si",0,0,"di",0,0
 T4                           du      "db",6 dup 0,"add",5 dup 0,"or",6 dup 0,"adc",5 dup 0,"sbb",5 dup 0,"and",5 dup 0,"sub",5 dup 0,"xor",5 dup 0,"cmp",5 dup 0,"rol",5 dup 0,"ror",5 dup 0,"rcl",5 dup 0,"rcr",5 dup 0,\
@@ -918,7 +919,9 @@ T4                           du      "db",6 dup 0,"add",5 dup 0,"or",6 dup 0,"ad
                                      "cmpsw",0,0,0,"scasb",0,0,0,"scasw",0,0,0,"lodsb",0,0,0,"lodsw",0,0,0,"stosb",0,0,0,"stosw",0,0,0,"lock",4 dup 0,"jz",6 dup 0,"jl",6 dup 0,"jle",5 dup 0,"jb",6 dup 0,"jbe",5 dup 0,\
                                      "jp",6 dup 0,"jo",6 dup 0,"js",6 dup 0,"jnz",5 dup 0,"jge",5 dup 0,"jg",6 dup 0,"jae",5 dup 0,"ja",6 dup 0,"jnp",5 dup 0,"jno",5 dup 0,"jns",5 dup 0,"loop",4 dup 0,"loopz",0,0,0,"loopnz",0,0,\
                                      "jcxz",4 dup 0, "movsd",0,0,0,"cmpsd",0,0,0,"scasd",0,0,0,"lodsd",0,0,0,"scasd",0,0,0,"leave",0,0,0,"daa",5 dup 0,"das", 5 dup 0,"aaa", 5 dup 0, "aas", 5 dup 0, "pusha",0,0,0,"pushad",0,0,\
-                                     "popa",0,0,0,0,"popad",0,0,0,"bound",0,0,0,"arpl",0,0,0,0,"insb",0,0,0,0,"insw",0,0,0,0,"insd",0,0,0,0,"outsb",0,0,0,"outsw",0,0,0,"outsd",0,0,0,"lea",5 dup 0
+                                     "popa",0,0,0,0,"popad",0,0,0,"bound",0,0,0,"arpl",0,0,0,0,"insb",0,0,0,0,"insw",0,0,0,0,"insd",0,0,0,0,"outsb",0,0,0,"outsw",0,0,0,"outsd",0,0,0,"lea",5 dup 0,"cbw",5 dup 0, "cwde",0,0,0,0,\
+                                     "cwd",5 dup 0,"cdq", 5 dup 0,"wait",0,0,0,0,"pushf",0,0,0,"pushfd",0,0,"popf",0,0,0,0,"popfd",0,0,0,"sahf",0,0,0,0,"lahf",0,0,0,0,"les",5 dup 0,"lds",5 dup 0,"into",0,0,0,0,"iret",0,0,0,0,\
+                                     "in",6 dup 0,"out",5 dup 0,"hlt",5 dup 0, "cmc",5 dup 0,"clc",5 dup 0,"stc",5 dup 0,"cli",5 dup 0,"sti",5 dup 0,"cld",5 dup 0,"std",5 dup 0
 T5                           du      "bx+si",0,"bx+di",0,"bp+si",0,"bp+di",0,"si",0,0,0,0,"di",0,0,0,0,"bp",0,0,0,0,"bx",0,0,0,0
 T6                           du      "es",0,0,"cs",0,0,"ss",0,0,"ds",0,0, "fs", 0,0, "gs",0,0
 T7                           du      "eax",0,"ecx",0,"edx",0,"ebx",0,"esp",0,"ebp",0,"esi",0,"edi",0

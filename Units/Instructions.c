@@ -667,12 +667,6 @@ proc GRP_83 stru, bt
 .PostProcess:
         movzx         ecx, word[edx + Instructions.optype1]
         and           ecx, MASK_OPER
-        cmp           cx, 0000_0001b
-        je            .Unknown
-        cmp           cx, 0000_0100b
-        je            .Unknown
-        cmp           cx, 0000_0110b
-        je            .Unknown
         add           [edx + Instructions.opcode], cx
         mov           [edx + Instructions.optype1], SIZE_DEF or MEMORY
         mov           [edx + Instructions.optype2], SIZE_8 or CONST or SIGN_CONST

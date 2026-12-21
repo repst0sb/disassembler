@@ -395,17 +395,25 @@ proc RegPrint uses ebx, optype, handle, stru
         movzx         ebx, word[optype]
         and           ebx, MASK_SIZE
         cmp           ebx, SIZE_8
-        jne           .mode
+        jne           .sizedef
         add           eax, T2
         jmp           .EndProc
 
+.sizedef:
+        cmp           ebx, SIZE_DEF
+        je            .mode
+        cmp           ebx, SIZE_16
+        je            .size16
+        jmp           .size32
+
 .mode:
         cmp           [flag], MODE_16
-        jne           .mode32
+        jne           .size32
+.size16:
         add           eax, T3
         jmp           .EndProc
 
-.mode32:
+.size32:
         add           eax, T7
         jmp           .EndProc
 

@@ -19,16 +19,16 @@ SEGMENT_REG       =      0000_1000b
 SIGN_CONST        =      0000_1000_0000_0000b
 FIN_BIT           =      0001_0000_0000_0000b
 
-SIZE_DEF          =      0000_0010_0000_0000b
 SIZE_8            =      0000_0001_0000_0000b
-SIZE_16           =      0000_0010_0000_0000b
-SIZE_32           =      0000_0011_0000_0000b
-SIZE_48           =      0000_0100_0000_0000b
+SIZE_DEF          =      0000_0010_0000_0000b
+SIZE_16           =      0000_0011_0000_0000b
+SIZE_32           =      0000_0100_0000_0000b
+SIZE_48           =      0000_0101_0000_0000b
 
 REG_AL            =      0000_0001_0000_0000b
 REG_AX            =      0000_0010_0000_0000b
 REG_CL            =      0000_0001_0000_0001b
-REG_DX            =      0000_0010_0000_0010b
+REG_DX            =      0000_0011_0000_0010b
 
 FLAG_MODRM        =      0000_0001b
 FLAG_IMM          =      0000_0010b
@@ -281,18 +281,22 @@ proc OpPrint uses edi ebx, optype,handle, stru
         and           eax, MASK_SIZE
         cmp           eax, SIZE_8
         je            .size8
+        cmp           eax, SIZE_16
+        je            .size16
+        cmp           eax, SIZE_32
+        je            .size32
 
         test          ebx, FLAG_66
-        jz            @F
+        jz            .memdef
         xor           [flag], MASK_MODE
 
-@@:
+.memdef:
         cmp           [flag], MODE_16
-        jne           .size32
+        jne           .memdef32
         stdcall       WriteStr,wstr,[handle]
         jmp           @F
 
-.size32:
+.memdef32:
         stdcall       WriteStr,dstr,[handle]
 
 @@:
@@ -303,6 +307,14 @@ proc OpPrint uses edi ebx, optype,handle, stru
 
 .size8:
         stdcall       WriteStr,bstr,[handle]
+        jmp           @F
+
+.size16:
+        stdcall       WriteStr,wstr,[handle]
+        jmp           @F
+
+.size32:
+        stdcall       WriteStr,dstr,[handle]
 
 @@:
         stdcall       WriteStr,opbr,[handle]
@@ -338,10 +350,13 @@ proc ConstPrint uses ebx, optype, handle, stru
         mov           ebx, [stru]
         mov           eax, [ebx + Instructions.const]
         movzx         edx, word[optype]
-        and           edx, SIGN_CONST
-        cmp           edx, SIGN_CONST
+        test          edx, SIGN_CONST
+        jz            .NotSign
+        cmp           [flag], MODE_16
         je            .Size16S
-        movzx         edx, word[optype]
+        jmp            .Size32
+
+.NotSign:
         and           edx, MASK_SIZE
         cmp           edx, SIZE_8
         jne           .Size16
@@ -350,13 +365,14 @@ proc ConstPrint uses ebx, optype, handle, stru
         jmp           .EndProc
 
 .Size16:
+        cmp           edx, SIZE_16
+        je            .Size16S
         cmp           [flag], MODE_16
         jne           .Size32
-        cmp           edx, SIZE_16
+        cmp           edx, SIZE_DEF
         jne           .Jmpfar16
 
 .Size16S:
-
         stdcall       HexPrint, eax, twob, 4
         stdcall       WriteStr,twob,[handle]
         jmp           .EndProc
@@ -671,8 +687,19 @@ proc Avto uses esi ebx edi, start, stru, endMas
 .Opcode:
         cmp           [T1 + ebx*4], 0
         je            .Unknown
+        movzx         ecx, word[edi + Instructions.pref_flags]
+        and           ecx, FLAG_66
+        push          ecx
+        jz            @F
+        xor           [flag], MASK_MODE
+@@:
         xor           eax, eax
         stdcall       [T1 + ebx*4], [stru], [esi]
+        pop           ecx
+        test          ecx, ecx
+        jz            @F
+        xor           [flag], MASK_MODE
+@@:
         mov           [prefSt], esi
         cmp           eax, 0
         jz            @F
@@ -765,16 +792,24 @@ proc Const uses ebx esi, bt, stru
 .Next:
         and           ax, MASK_SIZE
         cmp           ax, SIZE_8
-        jne           .sizeDef
+        je            .size8
+        cmp           ax, SIZE_16
+        je            .size16
+        cmp           ax, SIZE_32
+        je            .size32
+
+        cmp           [flag], MODE_16
+        jne           .size32
+        movsx         eax, word[esi]
+        add           [numBt], 2
+        jmp           .EndProc
+
+.size8:
         movsx         eax, byte[esi]
         inc           [numBt]
         jmp           .EndProc
 
-.sizeDef:
-        cmp           [flag], MODE_16
-        jne           .size32
-        cmp           ax, SIZE_16
-        jne           .size32
+.size16:
         movsx         eax, word[esi]
         add           [numBt], 2
         jmp           .EndProc
@@ -839,8 +874,11 @@ proc ProcOp uses ebx esi edi, stru, bt, optypeN
         and           edx, MASK_OPTYPE
         cmp           edx, REGISTER
         jne           .memory
+        mov           ecx, eax
+        and           ecx, MASK_MOD
         and           eax, MASK_REG
         shr           eax, 3
+        or            eax, ecx
         and           word[ebx + edi],MASK_SIZE or MASK_OPTYPE
         or            [ebx + edi], ax
         jmp           .EndProc
@@ -930,10 +968,9 @@ proc ProcOp uses ebx esi edi, stru, bt, optypeN
 
 .mod11:
         pop           eax
-        and           eax, MASK_MEM
+        and           eax, MASK_MOD or MASK_MEM
         and           word[ebx + edi], MASK_SIZE
         or            word[ebx + edi], REGISTER
-        and           word[ebx + edi], MASK_SIZE or MASK_OPTYPE
         or            [ebx + edi], ax
         jmp           .EndProc
 
@@ -1010,7 +1047,7 @@ T4                           du      "db",6 dup 0,"add",5 dup 0,"or",6 dup 0,"ad
                                      5 dup 0,"dec",5 dup 0,"call",4 dup 0,"ret",5 dup 0,"jmp",5 dup 0,"int",5 dup 0,"push",4 dup 0,"pop",5 dup 0,"mov",5 dup 0,"repe",4 dup 0,"repne",0,0,0,"movsb",0,0,0,"movsw",0,0,0,"cmpsb",0,0,0,\
                                      "cmpsw",0,0,0,"scasb",0,0,0,"scasw",0,0,0,"lodsb",0,0,0,"lodsw",0,0,0,"stosb",0,0,0,"stosw",0,0,0,"lock",4 dup 0,"jz",6 dup 0,"jl",6 dup 0,"jle",5 dup 0,"jb",6 dup 0,"jbe",5 dup 0,\
                                      "jp",6 dup 0,"jo",6 dup 0,"js",6 dup 0,"jnz",5 dup 0,"jge",5 dup 0,"jg",6 dup 0,"jae",5 dup 0,"ja",6 dup 0,"jnp",5 dup 0,"jno",5 dup 0,"jns",5 dup 0,"loop",4 dup 0,"loopz",0,0,0,"loopnz",0,0,\
-                                     "jcxz",4 dup 0, "movsd",0,0,0,"cmpsd",0,0,0,"scasd",0,0,0,"lodsd",0,0,0,"scasd",0,0,0,"leave",0,0,0,"daa",5 dup 0,"das", 5 dup 0,"aaa", 5 dup 0, "aas", 5 dup 0, "pusha",0,0,0,"pushad",0,0,\
+                                     "jcxz",4 dup 0, "movsd",0,0,0,"cmpsd",0,0,0,"scasd",0,0,0,"lodsd",0,0,0,"stosd",0,0,0,"leave",0,0,0,"daa",5 dup 0,"das", 5 dup 0,"aaa", 5 dup 0, "aas", 5 dup 0, "pusha",0,0,0,"pushad",0,0,\
                                      "popa",0,0,0,0,"popad",0,0,0,"bound",0,0,0,"arpl",0,0,0,0,"insb",0,0,0,0,"insw",0,0,0,0,"insd",0,0,0,0,"outsb",0,0,0,"outsw",0,0,0,"outsd",0,0,0,"lea",5 dup 0,"cbw",5 dup 0, "cwde",0,0,0,0,\
                                      "cwd",5 dup 0,"cdq", 5 dup 0,"wait",0,0,0,0,"pushf",0,0,0,"pushfd",0,0,"popf",0,0,0,0,"popfd",0,0,0,"sahf",0,0,0,0,"lahf",0,0,0,0,"les",5 dup 0,"lds",5 dup 0,"into",0,0,0,0,"iret",0,0,0,0,\
                                      "in",6 dup 0,"out",5 dup 0,"hlt",5 dup 0, "cmc",5 dup 0,"clc",5 dup 0,"stc",5 dup 0,"cli",5 dup 0,"sti",5 dup 0,"cld",5 dup 0,"std",5 dup 0

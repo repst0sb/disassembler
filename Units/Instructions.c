@@ -889,22 +889,23 @@ proc GRP_FF stru, bt
 
 .PostProcess:
         movzx         ecx, word[edx + Instructions.optype1]
+        and           ecx, MASK_OPER
+        cmp           ecx, 7
+        jz            .Unknown
+        cmp           cx, 3
+        je            .CheckFar
+        cmp           cx, 5
+        jne           .Op
+
+.CheckFar:
+        push          ecx
+        movzx         ecx, word[edx + Instructions.optype1]
         and           cx, MASK_MOD
         cmp           cx, 1100_0000b
-        jz            .Unknown
-        movzx         ecx, word[edx + Instructions.optype1]
-        and           ecx, MASK_OPER
-        cmp           ecx, 0000_0000_0000_0111b
-        jz            .Unknown
-        cmp           cx, 0000_0011b
-        jne           .Jmp
-        mov           cx, 0000_0010b
-        jmp           .Op
+        pop           ecx
+        je            .Unknown
+        dec           cx
 
-.Jmp:
-        cmp           cx, 0000_0101b
-        jne           .Op
-        mov           cx, 0000_0100b
 .Op:
         add           [edx + Instructions.opcode], cx
         mov           [edx + Instructions.optype1], SIZE_DEF or MEMORY
@@ -1579,12 +1580,12 @@ proc MOV_8E stru, bt
 
 .PostProcess:
         movzx         ecx, word[edx + Instructions.optype1]
-        and           ecx, 0000_0000_0000_0100b
-        test          ecx, ecx
-        jnz           .Unknown
-        movzx         ecx, word[edx + Instructions.optype1]
-        and           ecx, 0000_0000_0000_0011b
-        mov           [edx + Instructions.optype2], SIZE_DEF or MEMORY
+        and           ecx, MASK_OPER
+        cmp           ecx, 6
+        jae           .Unknown
+        cmp           ecx, 1
+        je            .Unknown
+        mov           [edx + Instructions.optype2], SIZE_16 or MEMORY
         mov           [edx + Instructions.optype1], cx
         or            [edx + Instructions.optype1], SIZE_16 or SEGMENT_REG or FIN_BIT
         mov           [edx + Instructions.flags],FLAG_MODRM
@@ -1608,12 +1609,10 @@ proc MOV_8C stru, bt
 
 .PostProcess:
         movzx         ecx, word[edx + Instructions.optype1]
-        and           ecx, 0000_0000_0000_0100b
-        test          ecx, ecx
-        jnz           .Unknown
-        movzx         ecx, word[edx + Instructions.optype1]
-        and           ecx, 0000_0000_0000_0011b
-        mov           [edx + Instructions.optype1], SIZE_DEF or MEMORY
+        and           ecx, MASK_OPER
+        cmp           ecx, 6
+        jae           .Unknown
+        mov           [edx + Instructions.optype1], SIZE_16 or MEMORY
         mov           [edx + Instructions.optype2], cx
         or            [edx + Instructions.optype2], SIZE_16 or SEGMENT_REG or FIN_BIT
         mov           [edx + Instructions.flags],FLAG_MODRM
@@ -1746,6 +1745,11 @@ proc JMP_E9 stru, bt
         mov           [edx + Instructions.opcode], JMP_OPCODE
         mov           [edx + Instructions.optype1], SIZE_DEF or CONST
         mov           [edx + Instructions.const],3
+        cmp           [flag], MODE_16
+        je            .EndProc
+        add           [edx + Instructions.const],2
+
+.EndProc:
         mov           [edx + Instructions.flags],FLAG_IMM
         ret
 endp
@@ -1950,10 +1954,16 @@ endp
 proc CALL_E8 stru, bt
         mov           edx, [stru]
         mov           [edx + Instructions.opcode], CALL_OPCODE
-        mov           [edx + Instructions.optype1], SIZE_16 or CONST
+        mov           [edx + Instructions.optype1], SIZE_DEF or CONST
         mov           [edx + Instructions.const],3
+        cmp           [flag], MODE_16
+        je            .EndProc
+        add           [edx + Instructions.const],2
+
+.EndProc:
         mov           [edx + Instructions.flags],FLAG_IMM
         ret
+
 endp
 
 proc CALL_9A stru, bt

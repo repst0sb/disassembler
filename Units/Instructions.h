@@ -5,9 +5,12 @@ opcode          dw       ?
 optype1         dw       ?
 optype2         dw       ?
 optype3         dw       ?
-memSh           dd       ?
 SIBbyte         db       ?
 const           dd       ?
+union
+  memSh         dd       ?
+  const2        dd       ?
+ends
 ends
 
 UNKNOWN_OPCODE         =       $00
@@ -134,3 +137,7 @@ CLI_OPCODE             =       $6F
 STI_OPCODE             =       $70
 CLD_OPCODE             =       $71
 STD_OPCODE             =       $72
+ENTER_OPCODE           =       $73
+JECXZ_OPCODE           =       $74
+RETF_OPCODE            =       $75
+IRETD_OPCODE           =       $76

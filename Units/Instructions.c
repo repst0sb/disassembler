@@ -6,6 +6,42 @@ proc UNKNOWN stru, bt
         ret
 endp
 
+proc MOV_A0 stru, bt
+        mov           edx, [stru]
+        mov           [edx + Instructions.opcode], MOV_OPCODE
+        mov           [edx + Instructions.optype1], REG_AL or FIN_BIT
+        mov           [edx + Instructions.optype2], SIZE_8 or MEMORY
+        mov           [edx + Instructions.flags], FLAG_MOFFS
+        ret
+endp
+
+proc MOV_A1 stru, bt
+        mov           edx, [stru]
+        mov           [edx + Instructions.opcode], MOV_OPCODE
+        mov           [edx + Instructions.optype1], REG_AX or FIN_BIT
+        mov           [edx + Instructions.optype2], SIZE_DEF or MEMORY
+        mov           [edx + Instructions.flags], FLAG_MOFFS
+        ret
+endp
+
+proc MOV_A2 stru, bt
+        mov           edx, [stru]
+        mov           [edx + Instructions.opcode], MOV_OPCODE
+        mov           [edx + Instructions.optype1], SIZE_8 or MEMORY
+        mov           [edx + Instructions.optype2], REG_AL or FIN_BIT
+        mov           [edx + Instructions.flags], FLAG_MOFFS
+        ret
+endp
+
+proc MOV_A3 stru, bt
+        mov           edx, [stru]
+        mov           [edx + Instructions.opcode], MOV_OPCODE
+        mov           [edx + Instructions.optype1], SIZE_DEF or MEMORY
+        mov           [edx + Instructions.optype2], REG_AX or FIN_BIT
+        mov           [edx + Instructions.flags], FLAG_MOFFS
+        ret
+endp
+
 proc STD_FD stru, bt
         mov           edx, [stru]
         mov           [edx + Instructions.opcode], STD_OPCODE
@@ -124,7 +160,15 @@ endp
 
 proc IRET_CF stru, bt
         mov           edx, [stru]
+        test          [flag],MODE_16
+        jz            @F
         mov           [edx + Instructions.opcode], IRET_OPCODE
+        jmp           .EndProc
+
+@@:
+        mov           [edx + Instructions.opcode], IRETD_OPCODE
+
+.EndProc:
         ret
 endp
 
@@ -136,35 +180,53 @@ endp
 
 proc RET_CB stru, bt
         mov           edx, [stru]
-        mov           [edx + Instructions.opcode], RET_OPCODE
+        mov           [edx + Instructions.opcode], RETF_OPCODE
         ret
 endp
 
 proc RET_CA stru, bt
         mov           edx, [stru]
-        mov           [edx + Instructions.opcode], RET_OPCODE
+        mov           [edx + Instructions.opcode], RETF_OPCODE
         mov           [edx + Instructions.optype1], SIZE_16 or CONST
         mov           [edx + Instructions.flags],FLAG_IMM
         ret
 endp
 
 proc LDS_C5 stru, bt
+        mov           ecx, [bt]
+        shr           ecx, 8
+        and           ecx, MASK_MOD
+        cmp           ecx, 1100_0000b
+        je            .Unknown
         mov           edx, [stru]
         mov           [edx + Instructions.opcode], LDS_OPCODE
         mov           [edx + Instructions.optype1],SIZE_DEF or REGISTER
         mov           [edx + Instructions.optype2], SIZE_DEF or MEMORY
         mov           [edx + Instructions.flags],FLAG_MODRM
+        jmp           .EndProc
+
+.Unknown:
+        stdcall       UNKNOWN, [stru], [bt]
 
 .EndProc:
         ret
 endp
 
 proc LES_C4 stru, bt
+        mov           ecx, [bt]
+        shr           ecx, 8
+        and           ecx, MASK_MOD
+        cmp           ecx, 1100_0000b
+        je            .Unknown
         mov           edx, [stru]
         mov           [edx + Instructions.opcode], LES_OPCODE
         mov           [edx + Instructions.optype1],SIZE_DEF or REGISTER
         mov           [edx + Instructions.optype2], SIZE_DEF or MEMORY
         mov           [edx + Instructions.flags],FLAG_MODRM
+        jmp           .EndProc
+
+.Unknown:
+        stdcall       UNKNOWN, [stru], [bt]
 
 .EndProc:
         ret
@@ -354,11 +416,22 @@ proc GRP_8F stru, bt
 endp
 
 proc LEA_8D stru, bt
+        mov           ecx, [bt]
+        shr           ecx, 8
+        and           ecx, MASK_MOD
+        cmp           ecx, 1100_0000b
+        je            .Unknown
         mov           edx, [stru]
         mov           [edx + Instructions.opcode], LEA_OPCODE
         mov           [edx + Instructions.optype1], SIZE_DEF or REGISTER
         mov           [edx + Instructions.optype2], SIZE_DEF or MEMORY
         mov           [edx + Instructions.flags],FLAG_MODRM
+        jmp           .EndProc
+
+.Unknown:
+        stdcall       UNKNOWN, [stru], [bt]
+
+.EndProc:
         ret
 endp
 
@@ -448,11 +521,22 @@ proc ARPL_63 stru, bt
 endp
 
 proc BOUND_62 stru, bt
+        mov           ecx, [bt]
+        shr           ecx, 8
+        and           ecx, MASK_MOD
+        cmp           ecx, 1100_0000b
+        je            .Unknown
         mov           edx, [stru]
         mov           [edx + Instructions.opcode], BOUND_OPCODE
         mov           [edx + Instructions.optype1], SIZE_DEF or REGISTER
         mov           [edx + Instructions.optype2], SIZE_DEF or MEMORY
         mov           [edx + Instructions.flags],FLAG_MODRM
+        jmp           .EndProc
+
+.Unknown:
+        stdcall       UNKNOWN, [stru], [bt]
+
+.EndProc:
         ret
 endp
 
@@ -1757,7 +1841,15 @@ endp
 proc JMP_EA stru, bt
         mov           edx, [stru]
         mov           [edx + Instructions.opcode], JMP_OPCODE
+        cmp           [flag], MODE_16
+        jne           .size32
         mov           [edx + Instructions.optype1], SIZE_32 or CONST
+        jmp           @F
+
+.size32:
+        mov           [edx + Instructions.optype1], SIZE_48 or CONST
+
+@@:
         mov           [edx + Instructions.flags],FLAG_IMM
         ret
 endp
@@ -1768,6 +1860,15 @@ proc JMP_EB stru, bt
         mov           [edx + Instructions.optype1], SIZE_8 or CONST or SIGN_CONST
         mov           [edx + Instructions.const],2
         mov           [edx + Instructions.flags],FLAG_IMM
+        ret
+endp
+
+proc ENTER_C8 stru, bt
+        mov           edx, [stru]
+        mov           [edx + Instructions.opcode], ENTER_OPCODE
+        mov           [edx + Instructions.optype1], SIZE_16 or CONST
+        mov           [edx + Instructions.optype2], SIZE_8 or CONST or CONST_2
+        mov           [edx + Instructions.flags], FLAG_IMM
         ret
 endp
 
@@ -1944,7 +2045,26 @@ endp
 
 proc JCXZ_E3 stru, bt
         mov           edx, [stru]
+        movzx         ecx, [flag]
+        test          word[edx + Instructions.pref_flags], FLAG_66
+        jz            @F
+        xor           ecx, MASK_MODE
+
+@@:
+        test          word[edx + Instructions.pref_flags], FLAG_67
+        jz            @F
+        xor           ecx, MASK_MODE
+
+@@:
+        cmp           ecx, MODE_16
+        jne           .mode32
         mov           [edx + Instructions.opcode], JCXZ_OPCODE
+        jmp           .EndProc
+
+.mode32:
+        mov           [edx + Instructions.opcode], JECXZ_OPCODE
+
+.EndProc:
         mov           [edx + Instructions.optype1], SIZE_8 or CONST or SIGN_CONST
         mov           [edx + Instructions.const],2
         mov           [edx + Instructions.flags],FLAG_IMM
